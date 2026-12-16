@@ -1,16 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio timing calculator</title>
+<style>
+:root {
+	color-scheme: light dark;
+	--bg: #f4f5f7;
+	--panel: #ffffff;
+	--text: #1c2026;
+	--muted: #5f6875;
+	--border: #cfd5dd;
+	--accent: #0a66c2;
+	--accent-text: #ffffff;
+	--error: #c62828;
+	--hover: #eceff3;
+	--copied: #e2f3e0;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #16181c;
+		--panel: #1f2329;
+		--text: #e6e9ee;
+		--muted: #9aa4b2;
+		--border: #3a414c;
+		--accent: #4c9aff;
+		--accent-text: #0b0d10;
+		--error: #ff7b7b;
+		--hover: #2a3038;
+		--copied: #21382a;
+	}
+}
+[hidden] { display: none !important; }
+body {
+	margin: 0;
+	font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.7rem 1.25rem;
+	background: var(--panel);
+	border-bottom: 1px solid var(--border);
+}
+h1 { font-size: 1.2rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 0.7rem; }
+main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 1rem;
+	align-items: start;
+	max-width: 1300px;
+	margin: 0 auto;
+	padding: 1rem 1.25rem;
+}
+@media (max-width: 1000px) {
+	main { grid-template-columns: minmax(0, 1fr); }
+}
+section {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 0.9rem 1rem;
+	margin-bottom: 1rem;
+}
+.field {
+	display: grid;
+	grid-template-columns: minmax(6rem, 13rem) minmax(min-content, 1fr);
+	gap: 0.15rem 0.75rem;
+	align-items: center;
+	padding: 0.2rem 0;
+}
+.narrow-labels .field { grid-template-columns: 5rem minmax(min-content, 1fr); }
+.field .error { grid-column: 2; color: var(--error); font-size: 0.85em; }
+.field .error:empty { display: none; }
+.control { display: flex; align-items: center; gap: 0.4rem; }
+.unit { color: var(--muted); white-space: nowrap; }
+input[type="text"] {
+	width: 7rem;
+	padding: 0.3rem 0.45rem;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--panel);
+	color: inherit;
+	font: inherit;
+}
+.field.invalid input[type="text"] { border-color: var(--error); outline-color: var(--error); }
+input[type="color"] {
+	width: 2rem;
+	height: 1.9rem;
+	padding: 0;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: none;
+	cursor: pointer;
+}
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.seg label { position: relative; }
+.seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg span {
+	display: block;
+	min-width: 0.9rem;
+	padding: 0.3rem 0.5rem;
+	text-align: center;
+	white-space: nowrap;
+	border-left: 1px solid var(--border);
+}
+.seg label:first-child span { border-left: 0; }
+.seg label:hover span { background: var(--hover); }
+.seg input:checked + span { background: var(--accent); color: var(--accent-text); }
+.seg input:focus-visible + span { outline: 2px solid var(--text); outline-offset: -3px; }
+@media (max-width: 560px) {
+	.field, .narrow-labels .field { grid-template-columns: minmax(0, 1fr); }
+	.field .error { grid-column: 1; }
+	.control, .seg { flex-wrap: wrap; }
+}
+button {
+	padding: 0.3rem 0.8rem;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--panel);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.3rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.action { text-align: right; width: 1%; }
+tr.total td { font-weight: 700; border-bottom: 0; }
+tr.group th {
+	padding-top: 0.8rem;
+	color: var(--muted);
+	font-size: 0.8rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+tr.copied { background: var(--copied); }
+#drawio-props { margin-top: 0.8rem; }
+#status { margin: 0.8rem 0 0.4rem; color: var(--muted); }
+#status.error { color: var(--error); }
+textarea {
+	box-sizing: border-box;
+	width: 100%;
+	height: 7rem;
+	padding: 0.4rem;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--bg);
+	color: inherit;
+	font: 12px/1.3 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+	word-break: break-all;
+	resize: vertical;
+}
+</style>
+</head>
+<body>
+<header>
+	<h1>Radio timing calculator</h1>
+	<button type="button" id="reset">Reset</button>
+</header>
+<main>
+	<div id="inputs"></div>
+	<div>
+		<section>
+			<h2>Packet timing</h2>
+			<table id="packet">
+				<thead>
+					<tr><th>Field</th><th class="num">Bits</th><th class="num">Time [µs]</th></tr>
+				</thead>
+				<tbody></tbody>
+			</table>
+		</section>
+		<section>
+			<h2>draw.io elements</h2>
+			<table id="elements">
+				<thead>
+					<tr><th>Element</th><th class="num">Time [µs]</th><th class="num">Width [pt]</th><th></th></tr>
+				</thead>
+				<tbody></tbody>
+			</table>
+			<div id="drawio-props"></div>
+			<p id="status" role="status">Click “Copy”, then paste the element into draw.io with Ctrl+V.</p>
+			<textarea id="output" readonly aria-label="Last copied draw.io element"
+				placeholder="The copied element (URL-encoded XML) will appear here."></textarea>
+		</section>
+	</div>
+</main>
+<script>
+(() => {
+'use strict';
 
+const STORAGE_KEY = 'calc-radio-timing';
 
+// ---------------------------------------------------------------- Form definition
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+const select = (id, label, options, def, unit) => ({
+	id, label, unit, type: 'select', def: String(def),
+	options: options.map(o => (Array.isArray(o) ? o : [String(o), String(o)])),
+});
+const number = (id, label, def, unit, extra) => ({ id, label, unit, type: 'number', def: String(def), ...extra });
+const color = (id, label, def) => ({ id, label, type: 'color', def });
+
+const SECTIONS = [
+	{
+		host: 'inputs', title: 'Protocol parameters', fields: [
+			select('bitrate', 'Bitrate', [['1', '1 Mbit'], ['2', '2 Mbit'], ['4', '4 Mbit'], ['custom', 'Custom']], '4'),
+			number('customBitrate', 'Custom bitrate', 4, 'Mbit/s', { positive: true, showIf: s => s.bitrate === 'custom' }),
+		],
+	},
+	{
+		host: 'inputs', title: 'Packet format', narrowLabels: true, fields: [
+			select('preamble', 'Preamble', [0, 8, 16, 32], 16, 'bits'),
+			select('address', 'Address', [0, 24, 32, 40], 40, 'bits'),
+			select('s0', 'S0', [0, 8], 0, 'bits'),
+			select('len', 'LEN', range(0, 8), 8, 'bits'),
+			select('s1', 'S1', range(0, 8), 0, 'bits'),
+			number('payload', 'Payload', 0, 'bytes', { integer: true, max: 255 }),
+			number('mac', 'MAC', 0, 'bytes', { integer: true, max: 16 }),
+			select('crc', 'CRC', [0, 8, 16, 24], 24, 'bits'),
+		],
+	},
+	{
+		host: 'inputs', title: 'Timing parameters', fields: [
+			number('rampUp', 'Ramp-up to RX or TX', 40.21, 'µs'),
+			number('rampUpPll', 'Ramp-up to PLL', 30.21, 'µs'),
+			number('rxToTx', 'RX-to-TX turnaround', 15.15, 'µs'),
+			number('txToRx', 'TX-to-RX turnaround', 16.15, 'µs'),
+			number('disable', 'DISABLE', 0.1, 'µs'),
+			number('rxToPll', 'RX-to-PLL, no frequency change', 0.75, 'µs'),
+			number('rxToPllFreq', 'RX-to-PLL, frequency change', 10.15, 'µs'),
+			number('txToPll', 'TX-to-PLL, no frequency change', 3.15, 'µs'),
+			number('txToPllFreq', 'TX-to-PLL, frequency change', 12.65, 'µs'),
+			number('pllToRx', 'PLL-to-RX', 10.15, 'µs'),
+			number('pllToTx', 'PLL-to-TX', 10.15, 'µs'),
+			number('preDisabled', 'TX carrier pre-output from DISABLED', 10, 'µs', { lessThan: 'rampUp' }),
+			number('prePll', 'TX carrier pre-output from PLL', 10, 'µs', { lessThan: 'pllToTx' }),
+			number('preRx', 'TX carrier pre-output from RX', 10, 'µs', { lessThan: 'rxToTx' }),
+		],
+	},
+	{
+		host: 'drawio-props', fields: [
+			number('scale', 'Scale', 4, 'pt/µs', { positive: true }),
+			number('height', 'Height', 40, 'pt', { positive: true }),
+			color('rxColor', 'RX color', '#D5E8D4'),
+			color('txColor', 'TX color', '#F8CECC'),
+			color('pllColor', 'PLL color', '#FFF2CC'),
+			color('txPacketColor', 'TX packet color', '#FF9999'),
+			color('rxPacketColor', 'RX packet color', '#A9FFA2'),
+			color('strokeColor', 'Stroke color', '#000000'),
+		],
+	},
+];
+
+const FIELDS = SECTIONS.flatMap(s => s.fields);
+const FIELD = Object.fromEntries(FIELDS.map(f => [f.id, f]));
+const DEFAULTS = Object.fromEntries(FIELDS.map(f => [f.id, f.def]));
+
+// ---------------------------------------------------------------- State
+
+function loadState() {
+	const result = { ...DEFAULTS };
+	try {
+		const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+		for (const f of FIELDS) {
+			const value = saved?.[f.id];
+			if (typeof value !== 'string') continue;
+			if (f.type === 'select' && !f.options.some(([v]) => v === value)) continue;
+			result[f.id] = value;
+		}
+	} catch {
+		// Storage unavailable or corrupted: fall back to defaults.
+	}
+	return result;
+}
+
+function saveState() {
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+	} catch {
+		// Storage unavailable: the tool still works, values just are not kept.
+	}
+}
+
+let state = loadState();
+
+// ---------------------------------------------------------------- Parsing and validation
+
+const fmt = x => (Number.isFinite(x) ? String(parseFloat(x.toFixed(4))) : '—');
+
+function parseNumber(f, text) {
+	const s = text.trim().replace(',', '.');
+	if (s === '') return { error: 'Required' };
+	if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return { error: 'Enter a non-negative number' };
+	const value = Number(s);
+	if ((f.integer && !Number.isInteger(value)) || (f.max !== undefined && value > f.max)) {
+		return { error: `Enter ${f.integer ? 'a whole number' : 'a number'} from 0 to ${f.max}` };
+	}
+	if (f.positive && value === 0) return { error: 'Must be greater than 0' };
+	return { value };
+}
+
+function isColor(text) {
+	return text === 'none' || text === 'default' || (!/[;=]/.test(text) && CSS.supports('color', text));
+}
+
+// Returns parsed values (NaN or null where the input is invalid) and error messages by field id.
+function evaluate() {
+	const v = {};
+	const errors = {};
+	for (const f of FIELDS) {
+		const text = state[f.id];
+		if (f.type === 'select') {
+			v[f.id] = text;
+		} else if (f.type === 'color') {
+			v[f.id] = isColor(text.trim()) ? text.trim() : null;
+			if (v[f.id] === null) errors[f.id] = 'Enter a color, for example #D5E8D4';
+		} else {
+			const parsed = parseNumber(f, text);
+			v[f.id] = parsed.error ? NaN : parsed.value;
+			if (parsed.error) errors[f.id] = parsed.error;
+		}
+	}
+	for (const f of FIELDS) {
+		if (!f.lessThan) continue;
+		const limit = v[f.lessThan];
+		if (Number.isFinite(v[f.id]) && Number.isFinite(limit) && !(v[f.id] < limit)) {
+			errors[f.id] = `Must be less than “${FIELD[f.lessThan].label}” (${fmt(limit)} µs)`;
+			v[f.id] = NaN;
+		}
+	}
+	// 1 Mbit/s is exactly 1 bit per µs.
+	v.bitsPerUs = v.bitrate === 'custom' ? v.customBitrate : Number(v.bitrate);
+	return { v, errors };
+}
+
+// ---------------------------------------------------------------- Packet timing
+
+function packetFields(v) {
+	return [
+		['Preamble', Number(v.preamble)],
+		['Address', Number(v.address)],
+		['S0', Number(v.s0)],
+		['LEN', Number(v.len)],
+		['S1', Number(v.s1)],
+		['Payload', v.payload * 8],
+		['MAC', v.mac * 8],
+		['CRC', Number(v.crc)],
+	]
+		.filter(([, bits]) => bits !== 0)
+		.map(([name, bits]) => ({ name, bits, time: bits / v.bitsPerUs }));
+}
+
+const packetTime = v => packetFields(v).reduce((sum, f) => sum + f.time, 0);
+
+// ---------------------------------------------------------------- draw.io XML
+
+const GRADIENT = 'gradientColor=#FFFFFF;';
+const ROUND_JOIN = 'linejoin=round;linecap=round;';
+
+const xmlAttr = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function px(x) {
+	if (!Number.isFinite(x) || x < 0) throw new Error('Invalid dimension');
+	return String(parseFloat(x.toFixed(4)));
+}
+
+function paint(fill, stroke) {
+	if (!fill || !stroke) throw new Error('Invalid color');
+	return `fillColor=${fill};strokeColor=${stroke};`;
+}
+
+function geometry({ w, h, x = 0, y = 0 }) {
+	let attrs = `height="${px(h)}" width="${px(w)}"`;
+	if (px(x) !== '0') attrs += ` x="${px(x)}"`;
+	if (px(y) !== '0') attrs += ` y="${px(y)}"`;
+	return `<mxGeometry ${attrs} as="geometry" />`;
+}
+
+const vertex = (style, g) => (id, parent) =>
+	`<mxCell id="${id}" parent="${parent}" style="${xmlAttr(style)}" value="" vertex="1">${geometry(g)}</mxCell>`;
+
+// Vertical line from (x, y) up to (x, 0).
+const tick = (style, x, y) => (id, parent) =>
+	`<mxCell id="${id}" edge="1" parent="${parent}" style="${xmlAttr(style)}" value="">` +
+	'<mxGeometry height="50" relative="1" width="50" as="geometry">' +
+	`<mxPoint x="${px(x)}" y="${px(y)}" as="sourcePoint" /><mxPoint x="${px(x)}" as="targetPoint" />` +
+	'</mxGeometry></mxCell>';
+
+// Wraps cells into a clipboard model. When groupSize is given, cells are put into a group of that size.
+function model(cells, groupSize) {
+	const out = [];
+	let parent = 1;
+	let id = 2;
+	if (groupSize) {
+		out.push(`<mxCell id="2" connectable="0" parent="1" style="group" value="" vertex="1">${geometry(groupSize)}</mxCell>`);
+		parent = 2;
+		id = 3;
+	}
+	for (const cell of cells) out.push(cell(id++, parent));
+	// draw.io recognizes pasted text only if it starts exactly with "<mxGraphModel>" (URL-encoded).
+	return `<mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />${out.join('')}</root></mxGraphModel>`;
+}
+
+function size(v, time) {
+	const w = time * v.scale;
+	if (!(w > 0) || !(v.height > 0)) throw new Error('Empty element');
+	return { w, h: v.height };
+}
+
+const triangle = (fill, stroke, g) => vertex(
+	`triangle;whiteSpace=wrap;html=1;shapeInside=1;direction=west;${paint(fill, stroke)}${GRADIENT}` +
+	`gradientDirection=north;${ROUND_JOIN}`, g);
+
+// Rising trapezoid is narrow on the left (signal appears), falling one is narrow on the right.
+const trapezoid = (rising, fill, stroke, g) => vertex(
+	'shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;' +
+	`direction=${rising ? 'north' : 'south'};size=${px(g.h / 4)};gradientDirection=${rising ? 'west' : 'east'};` +
+	`${paint(fill, stroke)}${GRADIENT}${ROUND_JOIN}`, g);
+
+// Plain rectangle fading from the fill color at the top to gradientColor at the bottom.
+function rect(fill, stroke, gradientColor, g) {
+	if (!gradientColor) throw new Error('Invalid color');
+	return vertex('rounded=0;whiteSpace=wrap;html=1;' +
+		`${paint(fill, stroke)}gradientColor=${gradientColor};gradientDirection=south;`, g);
+}
+
+function rampUp(v, time, fill) {
+	return model([triangle(fill, v.strokeColor, size(v, time))]);
+}
+
+function rampUpTx(v) {
+	const { w, h } = size(v, v.rampUp);
+	const pre = v.preDisabled * v.scale;
+	const cells = [triangle(v.txColor, v.strokeColor, { w: w - pre, h: h / 2, y: h / 4 })];
+	if (pre > 0) cells.push(trapezoid(true, v.txColor, v.strokeColor, { w: pre, h, x: w - pre }));
+	return model(cells, { w, h });
+}
+
+// Radio staying in one state. It has no duration of its own, so it starts as a square to be resized in the diagram.
+const stateWidth = v => v.height;
+
+function steadyState(v, fill) {
+	return model([rect(fill, v.strokeColor, '#FFFFFF', { w: stateWidth(v), h: v.height })]);
+}
+
+// Very short DISABLE times would be invisible, so the width is at least 10% of the height.
+const disableWidth = v => Math.max(v.disable * v.scale, v.height / 10);
+
+function disable(v, fill) {
+	return model([vertex(
+		`shape=delay;whiteSpace=wrap;html=1;${paint(fill, v.strokeColor)}${GRADIENT}gradientDirection=south;`,
+		{ w: disableWidth(v), h: v.height })]);
+}
+
+// toTime is the part of the transition time drawn as the target state.
+function transition(v, time, fromColor, toColor, toTime) {
+	const { w, h } = size(v, time);
+	const toW = toTime * v.scale;
+	const cells = [];
+	if (toW > 0) cells.push(trapezoid(true, toColor, v.strokeColor, { w: toW, h, x: w - toW }));
+	cells.push(trapezoid(false, fromColor, v.strokeColor, { w: w - toW, h }));
+	return model(cells, { w, h });
+}
+
+function packet(v, fill, gradientColor) {
+	const fields = packetFields(v);
+	const { w, h } = size(v, packetTime(v));
+	const tickStyle = `endArrow=none;html=1;rounded=0;strokeColor=${v.strokeColor};strokeWidth=1;align=center;` +
+		'verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;' +
+		`defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=${fill};`;
+	const cells = [rect(fill, v.strokeColor, gradientColor, { w, h })];
+	let x = 0;
+	for (const f of fields.slice(0, -1)) {
+		x += f.time * v.scale;
+		cells.push(tick(tickStyle, x, h / 4));
+	}
+	return model(cells, { w, h });
+}
+
+// width is optional: by default an element is as wide as its time at the current scale.
+const element = (name, time, build, width) => ({ name, time, build, width });
+const noTime = () => NaN;
+
+const ELEMENT_GROUPS = [
+	['Packet', [
+		element('TX packet', packetTime, v => packet(v, v.txColor, v.txPacketColor)),
+		element('RX packet', packetTime, v => packet(v, v.rxColor, v.rxPacketColor)),
+	]],
+	['Ramp-up', [
+		element('Ramp-up to RX', v => v.rampUp, v => rampUp(v, v.rampUp, v.rxColor)),
+		element('Ramp-up to TX', v => v.rampUp, v => rampUpTx(v)),
+		element('Ramp-up to PLL', v => v.rampUpPll, v => rampUp(v, v.rampUpPll, v.pllColor)),
+	]],
+	['State', [
+		element('TX', noTime, v => steadyState(v, v.txColor), stateWidth),
+		element('RX', noTime, v => steadyState(v, v.rxColor), stateWidth),
+		element('PLL', noTime, v => steadyState(v, v.pllColor), stateWidth),
+	]],
+	['State switch', [
+		element('RX → TX', v => v.rxToTx, v => transition(v, v.rxToTx, v.rxColor, v.txColor, v.preRx)),
+		element('TX → RX', v => v.txToRx, v => transition(v, v.txToRx, v.txColor, v.rxColor, v.txToRx * 0.9)),
+		element('RX → PLL (no frequency change)', v => v.rxToPll,
+			v => transition(v, v.rxToPll, v.rxColor, v.pllColor, v.rxToPll / 2)),
+		element('RX → PLL (frequency change)', v => v.rxToPllFreq,
+			v => transition(v, v.rxToPllFreq, v.rxColor, v.pllColor, v.rxToPllFreq / 2)),
+		element('PLL → RX', v => v.pllToRx, v => transition(v, v.pllToRx, v.pllColor, v.rxColor, v.pllToRx / 2)),
+		element('TX → PLL (no frequency change)', v => v.txToPll,
+			v => transition(v, v.txToPll, v.txColor, v.pllColor, v.txToPll * 0.9)),
+		element('TX → PLL (frequency change)', v => v.txToPllFreq,
+			v => transition(v, v.txToPllFreq, v.txColor, v.pllColor, v.txToPllFreq * 0.9)),
+		element('PLL → TX', v => v.pllToTx, v => transition(v, v.pllToTx, v.pllColor, v.txColor, v.prePll)),
+	]],
+	['Disable', [
+		element('Disable from RX', v => v.disable, v => disable(v, v.rxColor), disableWidth),
+		element('Disable from TX', v => v.disable, v => disable(v, v.txColor), disableWidth),
+		element('Disable from PLL', v => v.disable, v => disable(v, v.pllColor), disableWidth),
+	]],
+];
+
+// ---------------------------------------------------------------- UI
+
+function h(tag, props, ...children) {
+	const node = Object.assign(document.createElement(tag), props);
+	node.append(...children);
+	return node;
+}
+
+const fieldNodes = {};
+
+function renderField(f) {
+	const root = h('div', { className: 'field' });
+	const control = h('div', { className: 'control' });
+	const error = h('div', { className: 'error' });
+	let label;
+	if (f.type === 'select') {
+		label = h('span', { id: `label-${f.id}`, textContent: f.label });
+		const group = h('div', { className: 'seg' });
+		group.setAttribute('role', 'radiogroup');
+		group.setAttribute('aria-labelledby', label.id);
+		for (const [value, text] of f.options) {
+			const radio = h('input', { type: 'radio', name: f.id, value });
+			radio.dataset.field = f.id;
+			group.append(h('label', {}, radio, h('span', { textContent: text })));
+		}
+		control.append(group);
+	} else {
+		label = h('label', { htmlFor: `field-${f.id}`, textContent: f.label });
+		const input = h('input', { type: 'text', id: `field-${f.id}`, autocomplete: 'off', spellcheck: false });
+		input.inputMode = f.type === 'number' ? 'decimal' : 'text';
+		input.dataset.field = f.id;
+		control.append(input);
+		if (f.type === 'color') {
+			const picker = h('input', { type: 'color', title: `Pick ${f.label}` });
+			picker.setAttribute('aria-label', `Pick ${f.label}`);
+			picker.dataset.colorFor = f.id;
+			control.append(picker);
+		}
+	}
+	if (f.unit) control.append(h('span', { className: 'unit', textContent: f.unit }));
+	root.append(label, control, error);
+	fieldNodes[f.id] = { root, control, error };
+	return root;
+}
+
+for (const section of SECTIONS) {
+	let host = document.getElementById(section.host);
+	if (section.title) {
+		const className = section.narrowLabels ? 'narrow-labels' : '';
+		host = host.appendChild(h('section', { className }, h('h2', { textContent: section.title })));
+	}
+	host.append(...section.fields.map(renderField));
+}
+
+const textInput = id => fieldNodes[id].control.querySelector('input[type="text"]');
+
+function populate() {
+	for (const f of FIELDS) {
+		if (f.type === 'select') {
+			for (const radio of fieldNodes[f.id].control.querySelectorAll('input')) {
+				radio.checked = radio.value === state[f.id];
+			}
+		} else {
+			textInput(f.id).value = state[f.id];
+		}
+	}
+}
+
+const packetBody = document.querySelector('#packet tbody');
+const output = document.getElementById('output');
+const statusLine = document.getElementById('status');
+
+const elementRows = [];
+{
+	const body = document.querySelector('#elements tbody');
+	for (const [groupName, elements] of ELEMENT_GROUPS) {
+		const groupHeader = h('th', { colSpan: 4, textContent: groupName });
+		groupHeader.scope = 'colgroup';
+		body.append(h('tr', { className: 'group' }, groupHeader));
+		for (const el of elements) {
+			const row = {
+				el,
+				xml: null,
+				time: h('td', { className: 'num' }),
+				width: h('td', { className: 'num' }),
+				button: h('button', { type: 'button', textContent: 'Copy' }),
+			};
+			row.button.setAttribute('aria-label', `Copy ${el.name}`);
+			row.button.addEventListener('click', () => copyElement(row));
+			row.tr = h('tr', {}, h('td', { textContent: el.name }), row.time, row.width,
+				h('td', { className: 'action' }, row.button));
+			body.append(row.tr);
+			elementRows.push(row);
+		}
+	}
+}
+
+function renderPacketTable(v) {
+	const fields = packetFields(v);
+	const row = (name, bits, time, className = '') => h('tr', { className },
+		h('td', { textContent: name }),
+		h('td', { className: 'num', textContent: fmt(bits) }),
+		h('td', { className: 'num', textContent: fmt(time) }));
+	packetBody.replaceChildren(
+		...fields.map(f => row(f.name, f.bits, f.time)),
+		row('Total', fields.reduce((sum, f) => sum + f.bits, 0), packetTime(v), 'total'));
+}
+
+function update() {
+	const { v, errors } = evaluate();
+	for (const f of FIELDS) {
+		const node = fieldNodes[f.id];
+		node.root.hidden = f.showIf ? !f.showIf(state) : false;
+		if (f.type === 'select') continue;
+		node.root.classList.toggle('invalid', Boolean(errors[f.id]));
+		node.error.textContent = errors[f.id] || '';
+		textInput(f.id).setAttribute('aria-invalid', String(Boolean(errors[f.id])));
+		if (f.type === 'color' && /^#[0-9a-f]{6}$/i.test(state[f.id].trim())) {
+			node.control.querySelector('input[type="color"]').value = state[f.id].trim().toLowerCase();
+		}
+	}
+	renderPacketTable(v);
+	for (const row of elementRows) {
+		const time = row.el.time(v);
+		row.time.textContent = fmt(time);
+		row.width.textContent = fmt(row.el.width ? row.el.width(v) : time * v.scale);
+		try {
+			row.xml = row.el.build(v);
+		} catch {
+			row.xml = null;
+		}
+		row.button.disabled = row.xml === null;
+		row.button.title = row.xml === null ? 'This element is empty or uses invalid input values' : '';
+	}
+}
+
+async function copyElement(row) {
+	if (row.xml === null) return;
+	const text = encodeURIComponent(row.xml);
+	output.value = text;
+	let copied = false;
+	try {
+		await navigator.clipboard.writeText(text);
+		copied = true;
+	} catch {
+		// Clipboard API unavailable or denied: fall back to copying the selected text area.
+		output.focus();
+		output.select();
+		try {
+			copied = document.execCommand('copy');
+		} catch {
+			copied = false;
+		}
+	}
+	for (const r of elementRows) r.tr.classList.toggle('copied', r === row);
+	statusLine.classList.toggle('error', !copied);
+	statusLine.textContent = copied
+		? `“${row.el.name}” copied to the clipboard. Paste it into draw.io with Ctrl+V.`
+		: 'Could not access the clipboard. Copy the selected text below manually (Ctrl+C).';
+}
+
+document.addEventListener('input', event => {
+	const { field, colorFor } = event.target.dataset ?? {};
+	if (field) {
+		state[field] = event.target.value;
+	} else if (colorFor) {
+		state[colorFor] = event.target.value.toUpperCase();
+		textInput(colorFor).value = state[colorFor];
+	} else {
+		return;
+	}
+	saveState();
+	update();
+});
+
+output.addEventListener('focus', () => output.select());
+
+document.getElementById('reset').addEventListener('click', () => {
+	if (!confirm('Reset all values to their defaults?')) return;
+	state = { ...DEFAULTS };
+	saveState();
+	populate();
+	update();
+});
+
+populate();
+update();
+})();
+</script>
+</body>
+</html>
 <!--
 
 The tool calculates radio timing based on user input.
-It also allows generates draw.io elements based on that input to use later for
-drawing diagrams with packets timings.
+It also generates draw.io elements based on that input to use later for
+drawing diagrams with packet timings.
 
 The form has following inputs:
 
 Protocol parameters:
 - bitrate: select with options 1Mbit, 2Mbit, 4Mbit, or custom (4 by default)
-- custom bitrate: text input visible if bitrate is set to custom
+- custom bitrate: text input visible if bitrate is set to custom (in Mbit/s, 4 by default)
+
+Packet format:
+- preamble - select: 0, 8, 16, or 32 bits (16 by default)
+- address - select: 0, 24, 32, or 40 bits (40 by default)
+- S0 - select: 0 or 8 bits (0 by default)
+- LEN - select: 0 to 8 bits (8 by default)
+- S1 - select: 0 to 8 bits (0 by default)
+- payload - text input: 0 to 255 bytes (0 by default)
+- MAC - text input: 0 to 16 bytes (0 by default)
+- CRC - select: 0, 8, 16, 24 bits (24 by default)
 
 Timing parameters:
 - ramp-up time:
@@ -33,19 +762,9 @@ Timing parameters:
 
 all times can be fractional in µs
 
-Packet format:
-- preamble - select: 8, 16, or 32 bits (16 by default)
-- address - select: 24, 32, or 40 bits (40 by default)
-- S0 - select: 0 or 8 bits (0 by default)
-- LEN - select: 0 to 8 bits (8 by default)
-- S1 - select: 0 to 8 bits (0 by default)
-- payload - text input: 0 to 255 bytes (0 by default)
-- MAC - text input: 0 to 16 bytes (0 by default)
-- CRC - select: 8, 16, 24 bits (24 by default)
-
 The "select" input should not be shown as a dropdown, but a set of buttons where one is selected at a time.
 
-All values put to form should be save in browser local storage and if the page is reloaded, the form should be populated with the saved values.
+All values put to form should be saved in browser local storage and if the page is reloaded, the form should be populated with the saved values.
 There should be button "Reset" to load default values into the form.
 
 Based on these inputs, user will see table with calculated packet radio timings.
@@ -57,23 +776,27 @@ If some value in packet is 0 length, it should be hidden in the table.
 Next, the user will have table with buttons to generate draw.io elements. When clicked, the corresponding
 element is copied to the clipboard as text and it will be put into text area below.
 
-Above the table, user will have form to set properties for the draw.io elements:
+Below the table and above the text area, user will have form to set properties for the draw.io elements:
 - scale - text input (in pt/µs, 4 by default)
 - height - text input (in pt, 40 by default)
 - RX color: text input (color, #D5E8D4 by default)
 - TX color: text input (color, #F8CECC by default)
 - PLL color: text input (color, #FFF2CC by default)
+- TX packet color: text input (color, #FF9999 by default)
+- RX packet color: text input (color, #A9FFA2 by default)
 - Stroke color: text input (color, #000000 by default)
 
 The generated text containing draw.io elements is URL-encoded XML fragment.
 Example fragments are in below list of elements.
 
-Below is a list of element that you should generate.
+Below is a list of elements that you should generate.
 
-The examples above uses:
+The examples below use:
 - #D5E8D4 for RX color
 - #F8CECC for TX color
 - #FFF2CC for PLL color
+- #FF9999 for TX packet color
+- #A9FFA2 for RX packet color
 - 40 pt for height
 
 Replace example values with the actual values from the form and calculated times and user input.
@@ -122,7 +845,12 @@ The example shows Ramp-up to TX of 160pt length with TX carrier pre-output of 40
 </mxGraphModel>
 ```
 
-*Disable from RX*, *Disable from TX*, *Disable from PLL*:
+*TX*, *RX*, *PLL*:
+
+Rectangle representing the radio staying in one state, with the same gradient as other elements of that state.
+It has no time assigned, so its width is equal to the height and the user resizes it in the diagram.
+
+The example shows RX.
 
 ```xml
 <mxGraphModel>
@@ -130,7 +858,25 @@ The example shows Ramp-up to TX of 160pt length with TX carrier pre-output of 40
 		<mxCell id="0" />
 		<mxCell id="1" parent="0" />
 		<mxCell id="2" parent="1"
-			style="shape=delay;whiteSpace=wrap;html=1;fillColor=...;strokeColor=...;"
+			style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;gradientDirection=south;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="40" as="geometry" />
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+*Disable from RX*, *Disable from TX*, *Disable from PLL*:
+
+The width is the DISABLE time, but not less than 10% of the height.
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" parent="1"
+			style="shape=delay;whiteSpace=wrap;html=1;fillColor=...;strokeColor=...;gradientColor=#FFFFFF;gradientDirection=south;"
 			value="" vertex="1">
 			<mxGeometry height="..." width="..." as="geometry" />
 		</mxCell>
@@ -140,7 +886,8 @@ The example shows Ramp-up to TX of 160pt length with TX carrier pre-output of 40
 
 *RX->TX*, *TX->RX*, *RX->PLL*, *PLL->RX*, *TX->PLL*, *PLL->TX*:
 
-The example shows a switch from TX to RX with total width of 80pt.
+The example shows a switch from TX to RX with total width of 80pt
+(TX trapezoid is 10% of it: 8pt, RX trapezoid is the remaining 72pt).
 
 When switching between RX and PLL, the two trapezoids should have the same width (half of total width).
 
@@ -158,12 +905,12 @@ When switching from TX, the trapezoid representing TX should be 10% of the total
 		<mxCell id="3" parent="2"
 			style="shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;direction=north;size=10;gradientDirection=west;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;linejoin=round;linecap=round;"
 			value="" vertex="1">
-			<mxGeometry height="40" width="40" x="40" as="geometry" />
+			<mxGeometry height="40" width="72" x="8" as="geometry" />
 		</mxCell>
 		<mxCell id="4" parent="2"
 			style="shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;direction=south;size=10;gradientDirection=east;fillColor=#f8cecc;strokeColor=#000000;gradientColor=#FFFFFF;linejoin=round;linecap=round;"
 			value="" vertex="1">
-			<mxGeometry height="40" width="40" as="geometry" />
+			<mxGeometry height="40" width="8" as="geometry" />
 		</mxCell>
 	</root>
 </mxGraphModel>
@@ -171,9 +918,12 @@ When switching from TX, the trapezoid representing TX should be 10% of the total
 
 *TX Packet*, *RX Packet*
 
-Packets is a rectangle with its fields divided by small vertical lines (25% of total height at the top).
+A packet is a rectangle with its fields divided by small vertical lines (25% of total height at the top).
 
 If some field is missing (0 length), skip it in the diagram.
+
+The rectangle has a gradient from the TX or RX color to the TX packet color or RX packet color
+(instead of white used by other elements).
 
 Example of RX packet of total length 160pt and 3 fields: 20pt, 40pt and 100pt.
 
@@ -186,12 +936,12 @@ Example of RX packet of total length 160pt and 3 fields: 20pt, 40pt and 100pt.
 			<mxGeometry height="40" width="160" as="geometry" />
 		</mxCell>
 		<mxCell id="3" parent="2"
-			style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;gradientDirection=south;"
+			style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#A9FFA2;gradientDirection=south;"
 			value="" vertex="1">
 			<mxGeometry height="40" width="160" as="geometry" />
 		</mxCell>
 		<mxCell id="4" edge="1" parent="2"
-			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#f8cecc;"
+			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#d5e8d4;"
 			value="">
 			<mxGeometry height="50" relative="1" width="50" as="geometry">
 				<mxPoint x="20" y="10" as="sourcePoint" />
@@ -199,7 +949,7 @@ Example of RX packet of total length 160pt and 3 fields: 20pt, 40pt and 100pt.
 			</mxGeometry>
 		</mxCell>
 		<mxCell id="5" edge="1" parent="2"
-			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#f8cecc;"
+			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#d5e8d4;"
 			value="">
 			<mxGeometry height="50" relative="1" width="50" as="geometry">
 				<mxPoint x="60" y="10" as="sourcePoint" />
