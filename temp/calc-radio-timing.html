@@ -1,0 +1,213 @@
+
+
+<!--
+
+The tool calculates radio timing based on user input.
+It also allows generates draw.io elements based on that input to use later for
+drawing diagrams with packets timings.
+
+The form has following inputs:
+
+Protocol parameters:
+- bitrate: select with options 1Mbit, 2Mbit, 4Mbit, or custom (4 by default)
+- custom bitrate: text input visible if bitrate is set to custom
+
+Timing parameters:
+- ramp-up time:
+  - to RX or TX: text input (in µs, 40.21 by default)
+  - to PLL: text input (in µs, 30.21 by default)
+- RX-to-TX turnaround time: text input (in µs, 15.15 by default)
+- TX-to-RX turnaround time: text input (in µs, 16.15 by default)
+- DISABLE time: text input (in µs, 0.1 by default)
+- RX-to-PLL:
+  - no frequency change: text input (in µs, 0.75 by default)
+  - frequency change: text input (in µs, 10.15 by default)
+- TX-to-PLL:
+  - no frequency change: text input (in µs, 3.15 by default)
+  - frequency change: text input (in µs, 12.65 by default)
+- PLL-to-RX: text input (in µs, 10.15 by default)
+- PLL-to-TX: text input (in µs, 10.15 by default)
+- TX carrier pre-output from DISABLED: text input (in µs, 10 by default), must be less than TX ramp-up time
+- TX carrier pre-output from PLL: text input (in µs, 10 by default), must be less than PLL-to-TX
+- TX carrier pre-output from RX: text input (in µs, 10 by default), must be less than RX-to-TX turnaround time
+
+all times can be fractional in µs
+
+Packet format:
+- preamble - select: 8, 16, or 32 bits (16 by default)
+- address - select: 24, 32, or 40 bits (40 by default)
+- S0 - select: 0 or 8 bits (0 by default)
+- LEN - select: 0 to 8 bits (8 by default)
+- S1 - select: 0 to 8 bits (0 by default)
+- payload - text input: 0 to 255 bytes (0 by default)
+- MAC - text input: 0 to 16 bytes (0 by default)
+- CRC - select: 8, 16, 24 bits (24 by default)
+
+The "select" input should not be shown as a dropdown, but a set of buttons where one is selected at a time.
+
+All values put to form should be save in browser local storage and if the page is reloaded, the form should be populated with the saved values.
+There should be button "Reset" to load default values into the form.
+
+Based on these inputs, user will see table with calculated packet radio timings.
+The formula is pretty simple: time = bits / bitrate
+
+The table will show all packet times based on the input parameters and total packet time (bold).
+If some value in packet is 0 length, it should be hidden in the table.
+
+Next, the user will have table with buttons to generate draw.io elements. When clicked, the corresponding
+element is copied to the clipboard as text and it will be put into text area below.
+
+Above the table, user will have form to set properties for the draw.io elements:
+- scale - text input (in pt/µs, 4 by default)
+- height - text input (in pt, 40 by default)
+- RX color: text input (color, #D5E8D4 by default)
+- TX color: text input (color, #F8CECC by default)
+- PLL color: text input (color, #FFF2CC by default)
+- Stroke color: text input (color, #000000 by default)
+
+The generated text containing draw.io elements is URL-encoded XML fragment.
+Example fragments are in below list of elements.
+
+Below is a list of element that you should generate.
+
+The examples above uses:
+- #D5E8D4 for RX color
+- #F8CECC for TX color
+- #FFF2CC for PLL color
+- 40 pt for height
+
+Replace example values with the actual values from the form and calculated times and user input.
+
+*Ramp-up to RX*, *Ramp-up to PLL*:
+
+The example shows Ramp-up to RX of 160pt length.
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" parent="1"
+			style="triangle;whiteSpace=wrap;html=1;shapeInside=1;direction=west;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;gradientDirection=north;linejoin=round;linecap=round;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="160" as="geometry" />
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+*Ramp-up to TX*:
+
+The example shows Ramp-up to TX of 160pt length with TX carrier pre-output of 40pt.
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" connectable="0" parent="1" style="group" value="" vertex="1">
+			<mxGeometry height="40" width="160" as="geometry" />
+		</mxCell>
+		<mxCell id="3" parent="2"
+			style="triangle;whiteSpace=wrap;html=1;shapeInside=1;direction=west;fillColor=#F8CECC;strokeColor=#000000;gradientColor=#FFFFFF;gradientDirection=north;linejoin=round;linecap=round;"
+			value="" vertex="1">
+			<mxGeometry height="20" width="120" y="10" as="geometry" />
+		</mxCell>
+		<mxCell id="4" parent="2"
+			style="shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;direction=north;size=10;gradientDirection=west;fillColor=#F8CECC;strokeColor=#000000;gradientColor=#FFFFFF;linejoin=round;linecap=round;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="40" x="120" as="geometry" />
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+*Disable from RX*, *Disable from TX*, *Disable from PLL*:
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" parent="1"
+			style="shape=delay;whiteSpace=wrap;html=1;fillColor=...;strokeColor=...;"
+			value="" vertex="1">
+			<mxGeometry height="..." width="..." as="geometry" />
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+*RX->TX*, *TX->RX*, *RX->PLL*, *PLL->RX*, *TX->PLL*, *PLL->TX*:
+
+The example shows a switch from TX to RX with total width of 80pt.
+
+When switching between RX and PLL, the two trapezoids should have the same width (half of total width).
+
+When switching to TX, the trapezoid representing TX should be "TX carrier pre-output" length for this transition.
+When switching from TX, the trapezoid representing TX should be 10% of the total width.
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" connectable="0" parent="1" style="group" value="" vertex="1">
+			<mxGeometry height="40" width="80" as="geometry" />
+		</mxCell>
+		<mxCell id="3" parent="2"
+			style="shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;direction=north;size=10;gradientDirection=west;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;linejoin=round;linecap=round;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="40" x="40" as="geometry" />
+		</mxCell>
+		<mxCell id="4" parent="2"
+			style="shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;direction=south;size=10;gradientDirection=east;fillColor=#f8cecc;strokeColor=#000000;gradientColor=#FFFFFF;linejoin=round;linecap=round;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="40" as="geometry" />
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+*TX Packet*, *RX Packet*
+
+Packets is a rectangle with its fields divided by small vertical lines (25% of total height at the top).
+
+If some field is missing (0 length), skip it in the diagram.
+
+Example of RX packet of total length 160pt and 3 fields: 20pt, 40pt and 100pt.
+
+```xml
+<mxGraphModel>
+	<root>
+		<mxCell id="0" />
+		<mxCell id="1" parent="0" />
+		<mxCell id="2" connectable="0" parent="1" style="group" value="" vertex="1">
+			<mxGeometry height="40" width="160" as="geometry" />
+		</mxCell>
+		<mxCell id="3" parent="2"
+			style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#000000;gradientColor=#FFFFFF;gradientDirection=south;"
+			value="" vertex="1">
+			<mxGeometry height="40" width="160" as="geometry" />
+		</mxCell>
+		<mxCell id="4" edge="1" parent="2"
+			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#f8cecc;"
+			value="">
+			<mxGeometry height="50" relative="1" width="50" as="geometry">
+				<mxPoint x="20" y="10" as="sourcePoint" />
+				<mxPoint x="20" as="targetPoint" />
+			</mxGeometry>
+		</mxCell>
+		<mxCell id="5" edge="1" parent="2"
+			style="endArrow=none;html=1;rounded=0;strokeColor=#000000;strokeWidth=1;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPadding=0 4;curved=1;curveGeometry=1;fillColor=#f8cecc;"
+			value="">
+			<mxGeometry height="50" relative="1" width="50" as="geometry">
+				<mxPoint x="60" y="10" as="sourcePoint" />
+				<mxPoint x="60" as="targetPoint" />
+			</mxGeometry>
+		</mxCell>
+	</root>
+</mxGraphModel>
+```
+
+-->
